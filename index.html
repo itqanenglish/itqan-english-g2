@@ -538,7 +538,7 @@ input[type=text],input[type=password]{
       if (uu) { state.unit = uu; state.view = "unit"; state.tab = +(q.get("tab") || 0); }
     }
   }
-    if (SB && !state.user && !isAdmin()) {
+    if (SB && !isAdmin()) {
     var kk = readKey() || storedKey();
     if (kk) {
       var cred = decodeKey(kk);
