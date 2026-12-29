@@ -245,6 +245,7 @@ input[type=text],input[type=password]{
   }
 
   function renderAdmin(root) {
+    if (state.user && state.user.role !== "teacher") { state.user = null; }
     if (!state.user) {
       var box = h("div", "card login");
       box.innerHTML =
