@@ -270,25 +270,91 @@ input[type=text],input[type=password]{
     }
     root.appendChild(topbar("Admin", "Signed in as " + (state.user.u || "")));
     var w = h("div", "wrap");
-    var c = h("div", "card");
-    c.innerHTML = "<h2>People and access</h2>" +
-      '<p class="lead">Each grade opens from its own private link. Anyone with the link gets in without a password; ' +
-      "anyone without it sees no book pages at all. Links are issued from the platform owner's side, so a new link " +
-      "is requested there rather than created here.</p>" +
-      '<p class="hint">Signed in as <b>' + esc(state.user.u || "") + "</b> with the manager role.</p>";
-    w.appendChild(c);
-    var c2 = h("div", "card");
-    c2.innerHTML = "<h2>Open a platform</h2>";
+
+    function fnUrl() { return SB.url + "/functions/v1/access"; }
+    function fnCall(payload) {
+      return fetch(fnUrl(), {
+        method: "POST",
+        headers: { apikey: SB.anonKey, Authorization: "Bearer " + (sbSession && sbSession.access_token), "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); });
+    }
+    function linkFor(key, grade) {
+      var base = grade === "g2" ? "https://itqanenglish.github.io/itqan-english-g2/" : "https://itqanenglish.github.io/itqan-english-g1/";
+      return base + "#k=" + key;
+    }
+
+    var add = h("div", "card");
+    add.innerHTML = "<h2>Add a person</h2>" +
+      '<p class="lead">Give them the link and nothing else. No password to remember, and the book pages only open for whoever has it.</p>' +
+      '<label for="em">Their email</label><input id="em" type="text" placeholder="name@example.com">' +
+      '<label for="gr">Which grade</label><select id="gr"><option value="g1">Grade 1</option><option value="g2">Grade 2</option></select>' +
+      '<div style="margin-top:14px"><button class="btn" id="addb">Create link</button></div>' +
+      '<div id="addout" style="margin-top:12px"></div>';
+    w.appendChild(add);
+
+    var people = h("div", "card");
+    people.innerHTML = '<h2>People with access</h2><div id="plist"><p class="hint">Loading...</p></div>';
+    w.appendChild(people);
+
+    var open = h("div", "card");
+    open.innerHTML = "<h2>Open a platform</h2>";
     var row = h("div", "pager");
-    ["Grade 1", "Grade 2"].forEach(function (name, i) {
-      var b = h("a", "btn small", name);
-      b.href = i === 0 ? "https://itqanenglish.github.io/itqan-english-g1/" : "https://itqanenglish.github.io/itqan-english-g2/";
-      b.target = "_blank";
-      row.appendChild(b);
+    [["Grade 1", "https://itqanenglish.github.io/itqan-english-g1/"], ["Grade 2", "https://itqanenglish.github.io/itqan-english-g2/"]].forEach(function (p) {
+      var a = h("a", "btn small", p[0]); a.href = p[1]; a.target = "_blank"; row.appendChild(a);
     });
-    c2.appendChild(row);
-    w.appendChild(c2);
+    open.appendChild(row);
+    w.appendChild(open);
     root.appendChild(w);
+
+    function showList() {
+      fnCall({ action: "list" }).then(function (j) {
+        var box = el("plist");
+        if (!j || !j.users) { box.innerHTML = '<p class="hint">Could not load the list.</p>'; return; }
+        var t = h("div", "people");
+        j.users.forEach(function (u) {
+          var r = h("div", "prow");
+          r.innerHTML = "<b>" + esc(u.email) + "</b><span>" + esc(u.grade || "") + "</span>";
+          if (u.email !== state.user.u) {
+            var b = h("button", "btn small ghost", "Remove");
+            b.onclick = function () {
+              b.disabled = true;
+              fnCall({ action: "revoke", email: u.email }).then(function () { showList(); });
+            };
+            r.appendChild(b);
+          } else {
+            r.appendChild(h("span", "hint", "you"));
+          }
+          t.appendChild(r);
+        });
+        box.innerHTML = "";
+        box.appendChild(t);
+      });
+    }
+
+    el("addb").onclick = function () {
+      var em = (el("em").value || "").trim();
+      var gr = el("gr").value;
+      var out = el("addout");
+      if (!em) { out.innerHTML = '<p class="err">Type their email first.</p>'; return; }
+      el("addb").disabled = true;
+      fnCall({ action: "add", email: em, grade: gr }).then(function (j) {
+        el("addb").disabled = false;
+        if (!j || !j.key) { out.innerHTML = '<p class="err">' + esc((j && j.error) || "Could not create the link.") + "</p>"; return; }
+        var link = linkFor(j.key, j.grade);
+        out.innerHTML = '<p class="hint">Send this link to ' + esc(j.email) + ":</p>" +
+          '<div class="linkbox"><input id="lk" type="text" readonly value="' + esc(link) + '"><button class="btn small" id="cp">Copy</button></div>';
+        el("cp").onclick = function () {
+          var i = el("lk"); i.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          if (navigator.clipboard) navigator.clipboard.writeText(link).catch(function () {});
+          el("cp").textContent = "Copied";
+        };
+        el("em").value = "";
+        showList();
+      });
+    };
+    showList();
   }
 
   function renderLogin(root) {
