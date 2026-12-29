@@ -210,9 +210,9 @@ input[type=text],input[type=password]{
     var root = el("root");
     root.innerHTML = "";
     if (!state.user) return isAdmin() ? renderAdmin(root) : renderGate(root);
+    if (isAdmin()) return renderAdmin(root);
     if (state.view === "home") return renderHome(root);
     if (state.view === "unit") return renderUnit(root);
-    if (isAdmin()) return renderAdmin(root);
   }
 
   function renderGate(root) {
@@ -538,7 +538,8 @@ input[type=text],input[type=password]{
       if (uu) { state.unit = uu; state.view = "unit"; state.tab = +(q.get("tab") || 0); }
     }
   }
-    if (SB && !isAdmin()) {
+    window.addEventListener("hashchange", function () { render(); });
+  if (SB && !isAdmin()) {
     var kk = readKey() || storedKey();
     if (kk) {
       var cred = decodeKey(kk);
